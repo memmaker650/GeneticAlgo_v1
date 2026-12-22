@@ -1,3 +1,4 @@
+import argparse
 import random
 import numpy as np
 
@@ -96,62 +97,155 @@ def randomly_mutate_population(population, mutation_probability):
 
 
 # *************************************
+# ***** NEW METHODS (MODE 2) **********
+# *************************************
+
+def create_knapsack_problem(number_of_items):
+    # Each item has a random weight and value. The knapsack can carry
+    # half of the total weight. The best solution is NOT known.
+    weights = np.random.randint(1, 51, size=number_of_items)
+    values = np.random.randint(1, 101, size=number_of_items)
+    capacity = int(weights.sum() / 2)
+
+    return weights, values, capacity
+
+
+def calculate_quality(population, weights, values, capacity):
+    # Each gene says whether an item is packed (1) or not (0)
+    total_weights = population @ weights
+    total_values = population @ values
+
+    # Quality is the value packed. Overweight solutions get a negative
+    # score, so they are always worse than any valid solution
+    return np.where(total_weights <= capacity,
+                    total_values,
+                    capacity - total_weights)
+
+
+def select_elite(population, scores, elite_size):
+    # Return a copy of the individuals with the highest scores
+    best_first = np.argsort(scores)[::-1]
+    return population[best_first[:elite_size]].copy()
+
+
+# *************************************
 # ******** MAIN ALGORITHM CODE ********
 # *************************************
 
-# Set general parameters
-chromosome_length = 75
-population_size = 500
-maximum_generation = 200
-best_score_progress = []  # Tracks progress
+def run_original_algorithm():
+    # Set general parameters
+    chromosome_length = 75
+    population_size = 500
+    maximum_generation = 200
+    best_score_progress = []  # Tracks progress
 
-# Create reference solution
-# (this is used just to illustrate GAs)
-reference = create_reference_solution(chromosome_length)
+    # Create reference solution
+    # (this is used just to illustrate GAs)
+    reference = create_reference_solution(chromosome_length)
 
-# Create starting population
-population = create_starting_population(population_size, chromosome_length)
+    # Create starting population
+    population = create_starting_population(population_size, chromosome_length)
 
-# Display best score in starting population
-scores = calculate_fitness(reference, population)
-best_score = np.max(scores) / chromosome_length * 100
-print('Starting best score, % target: ', best_score)
-
-# Add starting best score to progress tracker
-best_score_progress.append(best_score)
-
-# Now we'll go through the generations of genetic algorithm
-for generation in range(maximum_generation):
-    # Create an empty list for new population
-    new_population = []
-
-    # Create new popualtion generating two children at a time
-    for i in range(int(population_size / 2)):
-        parent_1 = select_individual_by_tournament(population, scores)
-        parent_2 = select_individual_by_tournament(population, scores)
-        child_1, child_2 = breed_by_crossover(parent_1, parent_2)
-        new_population.append(child_1)
-        new_population.append(child_2)
-
-    # Replace the old population with the new one
-    population = np.array(new_population)
-
-    # Apply mutation
-    mutation_rate = 0.002
-    population = randomly_mutate_population(population, mutation_rate)
-
-    # Score best solution, and add to tracker
+    # Display best score in starting population
     scores = calculate_fitness(reference, population)
     best_score = np.max(scores) / chromosome_length * 100
+    print('Starting best score, % target: ', best_score)
+
+    # Add starting best score to progress tracker
     best_score_progress.append(best_score)
 
-# GA has completed required generation
-print('End best score, % target: ', best_score)
+    # Now we'll go through the generations of genetic algorithm
+    for generation in range(maximum_generation):
+        # Create an empty list for new population
+        new_population = []
 
-# Plot progress
-import matplotlib.pyplot as plt
+        # Create new popualtion generating two children at a time
+        for i in range(int(population_size / 2)):
+            parent_1 = select_individual_by_tournament(population, scores)
+            parent_2 = select_individual_by_tournament(population, scores)
+            child_1, child_2 = breed_by_crossover(parent_1, parent_2)
+            new_population.append(child_1)
+            new_population.append(child_2)
 
-plt.plot(best_score_progress)
-plt.xlabel('Generation')
-plt.ylabel('Best score (% target)')
-plt.show()
+        # Replace the old population with the new one
+        population = np.array(new_population)
+
+        # Apply mutation
+        mutation_rate = 0.002
+        population = randomly_mutate_population(population, mutation_rate)
+
+        # Score best solution, and add to tracker
+        scores = calculate_fitness(reference, population)
+        best_score = np.max(scores) / chromosome_length * 100
+        best_score_progress.append(best_score)
+
+    # GA has completed required generation
+    print('End best score, % target: ', best_score)
+
+    return best_score_progress
+
+
+def run_improved_algorithm():
+    # Set general parameters
+    chromosome_length = 75
+    population_size = 500
+    maximum_generation = 200
+    mutation_rate = 0.002
+    elite_size = 2  # Best individuals kept unchanged each generation
+    best_score_progress = []  # Tracks progress
+
+    weights, values, capacity = create_knapsack_problem(chromosome_length)
+    population = create_starting_population(population_size, chromosome_length)
+
+    scores = calculate_quality(population, weights, values, capacity)
+    best_score_progress.append(np.max(scores))
+    print('Starting best value: ', np.max(scores))
+
+    for generation in range(maximum_generation):
+        elite = select_elite(population, scores, elite_size)
+
+        # Breed enough children to fill the places not taken by the elite
+        children = []
+        while len(children) < population_size - elite_size:
+            parent_1 = select_individual_by_tournament(population, scores)
+            parent_2 = select_individual_by_tournament(population, scores)
+            children.extend(breed_by_crossover(parent_1, parent_2))
+        children = np.array(children[:population_size - elite_size])
+
+        # Only children mutate, so the best solution is never lost
+        children = randomly_mutate_population(children, mutation_rate)
+        population = np.vstack((elite, children))
+
+        scores = calculate_quality(population, weights, values, capacity)
+        best_score_progress.append(np.max(scores))
+
+    # Thanks to elitism, this is also the best solution ever found
+    best_individual = population[np.argmax(scores)]
+    print('End best value: ', np.max(scores))
+    print('Weight used: ', int(best_individual @ weights), 'of', capacity)
+    print('Items packed: ', np.flatnonzero(best_individual).tolist())
+
+    return best_score_progress
+
+
+def plot_progress(best_score_progress, y_label):
+    import matplotlib.pyplot as plt
+
+    plt.plot(best_score_progress)
+    plt.xlabel('Generation')
+    plt.ylabel(y_label)
+    plt.show()
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description='Genetic algorithm')
+    parser.add_argument(
+        'mode', type=int, choices=[1, 2], nargs='?', default=1,
+        help='1 = original algorithm (default), '
+             '2 = knapsack problem with elitism')
+    arguments = parser.parse_args()
+
+    if arguments.mode == 1:
+        plot_progress(run_original_algorithm(), 'Best score (% target)')
+    else:
+        plot_progress(run_improved_algorithm(), 'Best value')
