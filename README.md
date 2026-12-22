@@ -1,6 +1,6 @@
 # GeneticAlgo_v1
 
-Ejemplos básicos de algoritmos genéticos en Python, con genes 0/1. Se pueden ejecutar desde una ventana o desde la consola.
+Diez ejemplos básicos de algoritmos genéticos en Python: cinco con genes 0/1 y cinco con otros tipos de genes. Se pueden ejecutar desde una ventana o desde la consola.
 
 ## Instalación
 
@@ -19,9 +19,12 @@ Con interfaz gráfica (Tkinter):
 .venv/bin/python gui.py
 ```
 
-1. En la primera pantalla, pasa el cursor por un ejemplo: el botón se pone azul y aparece su explicación.
-2. Haz clic en el botón para entrar.
-3. En la segunda pantalla, pulsa «Iniciar» para ver las iteraciones y la gráfica en directo.
+1. Elige el grupo con el interruptor de arriba: «Bits 0/1» o «Pesos». Puedes hacer clic en un lado o arrastrarlo.
+2. Pasa el cursor por un ejemplo: el botón se pone azul y aparece su explicación.
+3. Haz clic en el botón para entrar.
+4. En la segunda pantalla, pulsa «Iniciar» para ver las iteraciones y la gráfica. Los ejemplos de «Pesos» muestran además la mejor solución encontrada, y el mapa, las 8 reinas y el viajante la dibujan junto a la gráfica.
+
+La ventana muestra las iteraciones poco a poco para poder seguirlas; el algoritmo tarda mucho menos.
 
 Desde la consola, con el número del ejemplo (sin número se ejecuta el 1):
 
@@ -33,6 +36,8 @@ La consola muestra además el detalle de la solución encontrada y, al terminar,
 
 ## Ejemplos
 
+### Bits 0/1
+
 | Número | Ejemplo | Qué busca | Cada gen indica |
 |---|---|---|---|
 | 1 | Secuencia objetivo | Igualar una secuencia de 75 bits ya conocida | Un bit de la secuencia |
@@ -41,11 +46,21 @@ La consola muestra además el detalle de la solución encontrada y, al terminar,
 | 4 | Máximo de una función | El punto más alto de x · sen(10πx) + 2 | Un bit del valor de x |
 | 5 | Cobertura mínima | Cubrir todas las zonas con pocas antenas | Si se instala una antena |
 
-En los ejemplos 3 y 5 se busca el valor más bajo, así que la línea de la gráfica baja.
+### Pesos
+
+| Número | Ejemplo | Qué busca | Cada gen indica |
+|---|---|---|---|
+| 6 | Adivinar una frase | Llegar a «HOLA MUNDO» desde letras al azar | Una letra o un espacio |
+| 7 | Colorear un mapa | Que dos comunidades vecinas no compartan color | El color de una comunidad |
+| 8 | 8 reinas | Colocar 8 reinas sin que se ataquen | La fila de la reina de cada columna |
+| 9 | Función de Rastrigin | El punto más bajo de una superficie llena de hoyos | Una coordenada decimal |
+| 10 | Viajante (TSP) | La ruta más corta que visita 20 ciudades | Qué ciudad se visita en cada momento |
+
+En los ejemplos 3 y 5 a 10 se busca el valor más bajo, así que la línea de la gráfica baja.
 
 ## Cómo funciona
 
-Todos los ejemplos parten de individuos al azar y los hacen evolucionar durante 200 generaciones. Usan 500 individuos de 75 genes, salvo el 4, que usa 50 individuos de 22 genes.
+Todos los ejemplos parten de individuos al azar y los hacen evolucionar durante 200 generaciones. El número de individuos y de genes cambia según el ejemplo; en los dos primeros son 500 individuos de 75 genes.
 
 ```mermaid
 flowchart TD
@@ -60,8 +75,9 @@ flowchart TD
 
 - **Torneo:** se eligen dos individuos al azar y el de mejor puntuación será padre.
 - **Cruce:** se cortan los dos padres por un punto al azar y se combinan en dos hijos.
-- **Mutación:** cada gen puede invertirse con una probabilidad pequeña: un 0,2 % en los ejemplos 1 y 2, y de media un gen por hijo en los demás.
-- **Elitismo:** en los ejemplos 2 a 5, los 2 mejores individuos pasan sin cambios a la siguiente generación.
+- **Mutación:** algunos genes cambian al azar. En los ejemplos 1 y 2, cada gen tiene una probabilidad del 0,2 %; en los demás cambia de media un gen por hijo.
+- **Viajante:** usa un cruce y una mutación propios, que nunca repiten ni olvidan una ciudad. Muta uno de cada cinco hijos, invirtiendo un tramo de la ruta.
+- **Elitismo:** en los ejemplos 2 a 10, los 2 mejores individuos pasan sin cambios a la siguiente generación.
 
 ## Diferencias entre los ejemplos 1 y 2
 
@@ -81,11 +97,14 @@ En 8 pruebas, el resultado estuvo entre el 98,9 % y el 100 % del óptimo exacto,
 
 ## Añadir otro ejemplo
 
-En `examples.py`:
+Los ejemplos con genes 0/1 están en `examples.py` y los demás en `examples_values.py`. El algoritmo común es la función `evolve`, en `evolution.py`.
 
 1. Escribe una función que calcule el coste de cada individuo; cuanto más bajo, mejor.
-2. Escribe una función `run_...` que llame a `evolve` con ese coste.
-3. Añade el ejemplo a `EXAMPLES`. Aparecerá solo en la ventana y en la consola.
+2. Escribe una función `run_...` que llame a `evolve` con ese coste. Si los genes no son bits, pásale también cómo crear, cruzar y mutar los individuos.
+3. Añade el ejemplo a `EXAMPLES` (genes 0/1) o a `VALUE_EXAMPLES` (los demás). Aparecerá solo en la ventana y en la consola.
+
+Para dibujar la solución, escribe una función en `drawings.py` y ponla como último dato del ejemplo.
+En la llamada a `evolve`, el parámetro `describe` da el texto de la solución y `solution` los datos para dibujarla.
 
 ## Diagramas
 

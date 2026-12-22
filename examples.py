@@ -1,46 +1,9 @@
 """Genetic algorithm examples whose genes are 0 or 1."""
-from collections import namedtuple
-
 import numpy as np
 
 import main
-
-
-def evolve(calculate_cost, chromosome_length, population_size,
-           on_generation=None):
-    """Find the individual with the LOWEST cost, using elitism.
-
-    Returns the best individual and the best cost of each generation.
-    on_generation(done, total, best_cost) is called after each generation.
-    """
-    maximum_generation = 200
-    mutation_rate = 1 / chromosome_length  # About one gene per child
-    elite_size = 2
-
-    population = main.create_starting_population(population_size,
-                                                 chromosome_length)
-    # The tournament looks for high scores, so a low cost is a high score
-    scores = -calculate_cost(population)
-    progress = [-scores.max()]
-
-    for generation in range(maximum_generation):
-        elite = main.select_elite(population, scores, elite_size)
-
-        children = []
-        while len(children) < population_size - elite_size:
-            parent_1 = main.select_individual_by_tournament(population, scores)
-            parent_2 = main.select_individual_by_tournament(population, scores)
-            children.extend(main.breed_by_crossover(parent_1, parent_2))
-        children = np.array(children[:population_size - elite_size])
-        children = main.randomly_mutate_population(children, mutation_rate)
-
-        population = np.vstack((elite, children))
-        scores = -calculate_cost(population)
-        progress.append(-scores.max())
-        if on_generation:
-            on_generation(generation + 1, maximum_generation, progress[-1])
-
-    return population[np.argmax(scores)], progress
+from evolution import BITS, Example, evolve
+from examples_values import VALUE_EXAMPLES
 
 
 # ***** Balanced partition *****
@@ -129,11 +92,9 @@ def run_coverage(on_generation=None):
 
 # ***** List of examples: mode number -> example *****
 
-Example = namedtuple('Example', 'title description run y_label y_scale')
-
 EXAMPLES = {
     1: Example(
-        'Secuencia objetivo',
+        BITS, 'Secuencia objetivo',
         'Parte de secuencias de 75 ceros y unos al azar y las hace '
         'evolucionar hasta igualar una secuencia objetivo. La puntuación es '
         'el porcentaje de genes que coinciden. Es una demostración: el '
@@ -142,7 +103,7 @@ EXAMPLES = {
         main.run_original_algorithm,
         'Mejor puntuación (% del objetivo)', 'linear'),
     2: Example(
-        'Mochila',
+        BITS, 'Mochila',
         'Hay 75 objetos con un peso y un valor, y una mochila que solo '
         'aguanta la mitad del peso total. Cada gen indica si un objeto se '
         'mete (1) o se queda fuera (0). El algoritmo busca la combinación '
@@ -151,7 +112,7 @@ EXAMPLES = {
         main.run_improved_algorithm,
         'Mejor valor', 'linear'),
     3: Example(
-        'Reparto equilibrado',
+        BITS, 'Reparto equilibrado',
         'Reparte 75 números grandes en dos grupos para que sus sumas sean lo '
         'más parecidas posible. Cada gen indica el grupo de un número: 1 para '
         'el A y 0 para el B. La gráfica muestra la diferencia entre las dos '
@@ -160,7 +121,7 @@ EXAMPLES = {
         run_partition,
         'Diferencia entre grupos', 'symlog'),
     4: Example(
-        'Máximo de una función',
+        BITS, 'Máximo de una función',
         'Busca el punto más alto de la curva x · sen(10πx) + 2, con x entre '
         '-1 y 2. La curva tiene muchos picos y es fácil quedarse en uno que '
         'no es el mayor. Los 22 genes forman un número binario que se '
@@ -169,7 +130,7 @@ EXAMPLES = {
         run_function_maximum,
         'Altura máxima', 'linear'),
     5: Example(
-        'Cobertura mínima',
+        BITS, 'Cobertura mínima',
         'Hay 75 lugares donde poner antenas y 100 zonas que necesitan señal. '
         'Cada gen indica si se instala una antena (1) o no (0). El algoritmo '
         'intenta cubrir todas las zonas con las menos antenas posibles. Cada '
@@ -177,4 +138,5 @@ EXAMPLES = {
         'debe bajar.',
         run_coverage,
         'Antenas + penalización', 'linear'),
+    **VALUE_EXAMPLES,
 }

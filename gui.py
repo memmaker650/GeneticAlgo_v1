@@ -6,9 +6,20 @@ from tkinter import ttk
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
 
+from evolution import BITS, VALUES
 from examples import EXAMPLES
 
 REFRESH_MS = 50
+# The algorithm takes less than a second. Showing only a few iterations each
+# time makes it possible to follow them
+ITERATIONS_PER_REFRESH = 3
+
+# The two sides of the switch, with the text shown for each one
+GROUPS = {
+    BITS: 'En estos ejemplos, cada gen es un 0 o un 1.',
+    VALUES: 'En estos ejemplos, cada gen es una letra, un número o una '
+            'posición.',
+}
 
 BLUE, GRAY = '#1a6fd4', '#e4e4e7'
 DARK_TEXT, WHITE_TEXT = '#1f1f23', '#ffffff'
@@ -33,38 +44,112 @@ class ColorButton(tk.Label):
                        fg=WHITE_TEXT if selected else DARK_TEXT)
 
 
+class SlidingSwitch(tk.Canvas):
+    """Two options with a blue thumb that slides to the chosen one.
+
+    Works by clicking a side, dragging the thumb or with the arrow keys.
+    """
+    WIDTH, HEIGHT, MARGIN = 280, 40, 4
+
+    def __init__(self, parent, options, selected, on_change):
+        super().__init__(parent, width=self.WIDTH, height=self.HEIGHT,
+                         bg=parent.winfo_toplevel().cget('bg'),
+                         highlightthickness=0, cursor='hand2', takefocus=True)
+        self.options = list(options)
+        self.selected = selected
+        self.on_change = on_change
+        self.animation = None
+
+        # A thick line with round ends is a pill
+        middle = self.HEIGHT / 2
+        self.create_line(middle, middle, self.WIDTH - middle, middle,
+                         width=self.HEIGHT, capstyle='round', fill=GRAY)
+        self.thumb = self.create_line(0, 0, 0, 0, capstyle='round', fill=BLUE,
+                                      width=self.HEIGHT - 2 * self.MARGIN)
+        self.labels = [
+            self.create_text(self.WIDTH * (2 * side + 1) / 4, middle,
+                             text=text, font=('TkDefaultFont', 14, 'bold'))
+            for side, text in enumerate(self.options)]
+        self.move_thumb(self.target())
+
+        self.bind('<B1-Motion>', lambda e: self.drag(e.x))
+        self.bind('<ButtonRelease-1>',
+                  lambda e: self.choose(int(e.x >= self.WIDTH / 2)))
+        self.bind('<Left>', lambda _: self.choose(0))
+        self.bind('<Right>', lambda _: self.choose(1))
+
+    def target(self):
+        # Left edge of the thumb when it rests on the selected side
+        return self.options.index(self.selected) * self.WIDTH / 2
+
+    def move_thumb(self, left):
+        self.left = min(max(left, 0), self.WIDTH / 2)
+        middle = self.HEIGHT / 2
+        self.coords(self.thumb, self.left + middle, middle,
+                    self.left + self.WIDTH / 2 - middle, middle)
+        side_below = int(self.left >= self.WIDTH / 4)
+        for side, label in enumerate(self.labels):
+            self.itemconfigure(label, fill=WHITE_TEXT if side == side_below
+                               else DARK_TEXT)
+
+    def drag(self, x):
+        self.stop_animation()
+        self.move_thumb(x - self.WIDTH / 4)
+
+    def choose(self, side):
+        changed = self.options[side] != self.selected
+        self.selected = self.options[side]
+        self.stop_animation()
+        self.slide()
+        if changed:
+            self.on_change(self.selected)
+
+    def slide(self):
+        gap = self.target() - self.left
+        if abs(gap) < 1:
+            self.animation = None
+            self.move_thumb(self.target())
+        else:
+            self.move_thumb(self.left + gap * 0.3)
+            self.animation = self.after(15, self.slide)
+
+    def stop_animation(self):
+        if self.animation:
+            self.after_cancel(self.animation)
+            self.animation = None
+
+    def destroy(self):
+        self.stop_animation()
+        super().destroy()
+
+
 class SelectionScreen(ttk.Frame):
     """First screen: pointing at an example explains it, a click opens it."""
 
-    def __init__(self, parent, open_example):
+    def __init__(self, parent, group, open_example):
         super().__init__(parent, padding=24)
         self.open_example = open_example
+        self.columnconfigure(0, minsize=250)
         self.columnconfigure(1, weight=1)
-        self.rowconfigure(1, weight=1)
+        self.rowconfigure(2, weight=1)
 
         ttk.Label(self, text='Elige un ejemplo',
                   font=('TkDefaultFont', 22, 'bold')
-                  ).grid(row=0, column=0, columnspan=2, sticky='w',
-                         pady=(0, 18))
+                  ).grid(row=0, column=0, columnspan=2, sticky='w')
+        self.switch = SlidingSwitch(self, GROUPS, group, self.show_group)
+        self.switch.grid(row=1, column=0, columnspan=2, sticky='w',
+                         pady=(14, 20))
 
-        button_column = ttk.Frame(self)
-        button_column.grid(row=1, column=0, sticky='n')
+        self.button_column = ttk.Frame(self)
+        self.button_column.grid(row=2, column=0, sticky='new')
         self.buttons = {}
-        for number, example in EXAMPLES.items():
-            button = ColorButton(button_column, f'{number}. {example.title}',
-                                 lambda n=number: self.explain(n),
-                                 lambda n=number: self.open_example(n))
-            button.pack(fill='x', pady=(0, 10))
-            self.buttons[number] = button
 
         panel = ttk.Frame(self, padding=(28, 4, 0, 0))
-        panel.grid(row=1, column=1, sticky='nsew')
-        self.title = ttk.Label(panel, text='¿Qué hace cada ejemplo?',
-                               font=('TkDefaultFont', 18, 'bold'))
+        panel.grid(row=2, column=1, sticky='nsew')
+        self.title = ttk.Label(panel, font=('TkDefaultFont', 18, 'bold'))
         self.title.pack(anchor='w')
         self.description = ttk.Label(
-            panel, font=('TkDefaultFont', 14), justify='left',
-            text='Pasa el cursor por un ejemplo para leer su explicación.')
+            panel, font=('TkDefaultFont', 14), justify='left')
         self.description.pack(anchor='w', fill='x', pady=(10, 16))
         self.hint = ttk.Label(panel, font=('TkDefaultFont', 13, 'bold'))
         self.hint.pack(anchor='w')
@@ -72,6 +157,28 @@ class SelectionScreen(ttk.Frame):
         self.description.bind(
             '<Configure>',
             lambda e: self.description.configure(wraplength=e.width - 12))
+
+        self.show_group(group)
+
+    def show_group(self, group):
+        for button in self.buttons.values():
+            button.destroy()
+        self.buttons = {}
+        for number, example in EXAMPLES.items():
+            if example.group != group:
+                continue
+            button = ColorButton(self.button_column,
+                                 f'{number}. {example.title}',
+                                 lambda n=number: self.explain(n),
+                                 lambda n=number: self.open_example(n))
+            button.pack(fill='x', pady=(0, 10))
+            self.buttons[number] = button
+
+        self.title.configure(text=group)
+        self.description.configure(
+            text=GROUPS[group]
+            + ' Pasa el cursor por un ejemplo para leer su explicación.')
+        self.hint.configure(text='')
 
     def explain(self, number):
         # The last example stays selected when the cursor leaves its button
@@ -110,9 +217,20 @@ class ExecutionScreen(ttk.Frame):
         self.iteration_text = tk.StringVar(value='Iteraciones: 0')
         ttk.Label(self, textvariable=self.iteration_text,
                   font=('TkDefaultFont', 16)).pack(anchor='w', pady=(14, 8))
+        # Only some examples describe their best solution
+        self.solution_text = tk.StringVar()
+        solution = ttk.Label(self, textvariable=self.solution_text,
+                             font=('TkDefaultFont', 14), justify='left')
+        solution.pack(anchor='w', fill='x', pady=(0, 8))
+        solution.bind('<Configure>', lambda e: solution.configure(
+            wraplength=e.width - 12))
 
         figure = Figure(figsize=(6, 4), layout='constrained')
-        self.axes = figure.add_subplot()
+        if self.example.draw:
+            self.axes, self.drawing = figure.subplots(1, 2)
+            self.drawing.set_axis_off()  # Empty until there is a solution
+        else:
+            self.axes, self.drawing = figure.add_subplot(), None
         self.canvas = FigureCanvasTkAgg(figure, master=self)
         self.canvas.get_tk_widget().pack(fill='both', expand=True)
         self.draw_chart()
@@ -121,6 +239,7 @@ class ExecutionScreen(ttk.Frame):
         self.start_button.configure(state='disabled')
         self.scores = []
         self.iteration_text.set('Iteraciones: 0')
+        self.solution_text.set('')
         self.draw_chart()
 
         # The algorithm runs in its own thread so the window never freezes.
@@ -144,7 +263,10 @@ class ExecutionScreen(ttk.Frame):
 
     def read_messages(self):
         finished = False
-        while not self.messages.empty():
+        solution = None
+        for _ in range(ITERATIONS_PER_REFRESH):
+            if self.messages.empty():
+                break
             message = self.messages.get()
             if message == 'end':
                 finished = True
@@ -152,10 +274,16 @@ class ExecutionScreen(ttk.Frame):
                 self.iteration_text.set(f'Error: {message}')
                 finished = True
             else:
-                done, total, best_score = message
+                done, total, best_score, *details = message
                 self.scores.append(best_score)
                 self.iteration_text.set(f'Iteraciones: {done} de {total}')
+                if details:
+                    text, solution = details
+                    self.solution_text.set(text)
 
+        if self.drawing and solution is not None:
+            self.drawing.set_axis_on()
+            self.example.draw(self.drawing, solution)
         self.draw_chart()
         if finished:
             self.pending_read = None
@@ -182,17 +310,20 @@ class ExecutionScreen(ttk.Frame):
 class GeneticApp:
     def __init__(self, root):
         root.title('Algoritmos genéticos')
-        root.geometry('920x560')
-        root.minsize(760, 480)
+        root.geometry('920x600')
+        root.minsize(760, 540)
         self.root = root
         self.screen = None
-        self.show_selection()
+        self.show_selection(BITS)
 
-    def show_selection(self):
-        self.show(SelectionScreen(self.root, self.show_execution))
+    def show_selection(self, group):
+        self.show(SelectionScreen(self.root, group, self.show_execution))
 
     def show_execution(self, number):
-        self.show(ExecutionScreen(self.root, number, self.show_selection))
+        # Going back returns to the group of this example
+        self.show(ExecutionScreen(
+            self.root, number,
+            lambda: self.show_selection(EXAMPLES[number].group)))
 
     def show(self, screen):
         if self.screen:
