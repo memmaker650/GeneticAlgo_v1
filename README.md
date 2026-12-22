@@ -18,7 +18,15 @@ python3.14 -m venv .venv
 .venv/bin/python main.py 2   # algoritmo mejorado
 ```
 
-Sin parámetro se ejecuta el modo 1. Al terminar, los dos modos muestran el resultado en la consola y una gráfica con el progreso.
+Con interfaz gráfica (Tkinter):
+
+```bash
+.venv/bin/python gui.py
+```
+
+La ventana permite elegir el modo, muestra el número de iteraciones y dibuja la gráfica en directo.
+
+En la consola, sin parámetro se ejecuta el modo 1. Al terminar, los dos modos muestran el resultado y una gráfica con el progreso.
 
 ## Cómo funciona
 

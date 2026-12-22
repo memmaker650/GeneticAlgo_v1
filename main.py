@@ -132,7 +132,8 @@ def select_elite(population, scores, elite_size):
 # ******** MAIN ALGORITHM CODE ********
 # *************************************
 
-def run_original_algorithm():
+def run_original_algorithm(on_generation=None):
+    # on_generation(done, total, best_score) is called after each generation
     # Set general parameters
     chromosome_length = 75
     population_size = 500
@@ -178,6 +179,8 @@ def run_original_algorithm():
         scores = calculate_fitness(reference, population)
         best_score = np.max(scores) / chromosome_length * 100
         best_score_progress.append(best_score)
+        if on_generation:
+            on_generation(generation + 1, maximum_generation, best_score)
 
     # GA has completed required generation
     print('End best score, % target: ', best_score)
@@ -185,7 +188,8 @@ def run_original_algorithm():
     return best_score_progress
 
 
-def run_improved_algorithm():
+def run_improved_algorithm(on_generation=None):
+    # on_generation(done, total, best_score) is called after each generation
     # Set general parameters
     chromosome_length = 75
     population_size = 500
@@ -218,6 +222,8 @@ def run_improved_algorithm():
 
         scores = calculate_quality(population, weights, values, capacity)
         best_score_progress.append(np.max(scores))
+        if on_generation:
+            on_generation(generation + 1, maximum_generation, np.max(scores))
 
     # Thanks to elitism, this is also the best solution ever found
     best_individual = population[np.argmax(scores)]
