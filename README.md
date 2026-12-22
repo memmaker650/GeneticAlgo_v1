@@ -19,8 +19,8 @@ Con interfaz gráfica (Tkinter):
 .venv/bin/python gui.py
 ```
 
-1. En la primera pantalla, pulsa un ejemplo: el botón se pone azul y aparece su explicación.
-2. Pulsa otra vez el mismo botón para entrar.
+1. En la primera pantalla, pasa el cursor por un ejemplo: el botón se pone azul y aparece su explicación.
+2. Haz clic en el botón para entrar.
 3. En la segunda pantalla, pulsa «Iniciar» para ver las iteraciones y la gráfica en directo.
 
 Desde la consola, con el número del ejemplo (sin número se ejecuta el 1):

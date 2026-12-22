@@ -10,46 +10,35 @@ from examples import EXAMPLES
 
 REFRESH_MS = 50
 
-BLUE, BLUE_HOVER = '#1a6fd4', '#155cb0'
-GRAY, GRAY_HOVER = '#e4e4e7', '#d4d4d8'
+BLUE, GRAY = '#1a6fd4', '#e4e4e7'
 DARK_TEXT, WHITE_TEXT = '#1f1f23', '#ffffff'
 
 
 class ColorButton(tk.Label):
     """Button that can turn blue: macOS ignores the color of normal ones."""
 
-    def __init__(self, parent, text, command):
+    def __init__(self, parent, text, on_point, on_click):
         super().__init__(parent, text=text, anchor='w', padx=16, pady=12,
                          font=('TkDefaultFont', 14), cursor='hand2',
                          takefocus=True)
-        self.selected = False
-        self.hover = False
+        # Pointing works with the mouse and with the Tab key
+        for event in ('<Enter>', '<FocusIn>'):
+            self.bind(event, lambda _: on_point())
         for event in ('<Button-1>', '<Return>', '<space>'):
-            self.bind(event, lambda _: command())
-        self.bind('<Enter>', lambda _: self.paint(hover=True))
-        self.bind('<Leave>', lambda _: self.paint(hover=False))
-        self.paint()
+            self.bind(event, lambda _: on_click())
+        self.paint(selected=False)
 
-    def paint(self, selected=None, hover=None):
-        if selected is not None:
-            self.selected = selected
-        if hover is not None:
-            self.hover = hover
-        if self.selected:
-            color = BLUE_HOVER if self.hover else BLUE
-        else:
-            color = GRAY_HOVER if self.hover else GRAY
-        self.configure(bg=color,
-                       fg=WHITE_TEXT if self.selected else DARK_TEXT)
+    def paint(self, selected):
+        self.configure(bg=BLUE if selected else GRAY,
+                       fg=WHITE_TEXT if selected else DARK_TEXT)
 
 
 class SelectionScreen(ttk.Frame):
-    """First screen: one click explains an example, a second one opens it."""
+    """First screen: pointing at an example explains it, a click opens it."""
 
     def __init__(self, parent, open_example):
         super().__init__(parent, padding=24)
         self.open_example = open_example
-        self.selected = None
         self.columnconfigure(1, weight=1)
         self.rowconfigure(1, weight=1)
 
@@ -63,7 +52,8 @@ class SelectionScreen(ttk.Frame):
         self.buttons = {}
         for number, example in EXAMPLES.items():
             button = ColorButton(button_column, f'{number}. {example.title}',
-                                 lambda n=number: self.press(n))
+                                 lambda n=number: self.explain(n),
+                                 lambda n=number: self.open_example(n))
             button.pack(fill='x', pady=(0, 10))
             self.buttons[number] = button
 
@@ -74,7 +64,7 @@ class SelectionScreen(ttk.Frame):
         self.title.pack(anchor='w')
         self.description = ttk.Label(
             panel, font=('TkDefaultFont', 14), justify='left',
-            text='Pulsa un ejemplo para leer su explicación.')
+            text='Pasa el cursor por un ejemplo para leer su explicación.')
         self.description.pack(anchor='w', fill='x', pady=(10, 16))
         self.hint = ttk.Label(panel, font=('TkDefaultFont', 13, 'bold'))
         self.hint.pack(anchor='w')
@@ -83,17 +73,13 @@ class SelectionScreen(ttk.Frame):
             '<Configure>',
             lambda e: self.description.configure(wraplength=e.width - 12))
 
-    def press(self, number):
-        if number == self.selected:
-            self.open_example(number)
-            return
-
-        self.selected = number
+    def explain(self, number):
+        # The last example stays selected when the cursor leaves its button
         for other, button in self.buttons.items():
             button.paint(selected=other == number)
         self.title.configure(text=EXAMPLES[number].title)
         self.description.configure(text=EXAMPLES[number].description)
-        self.hint.configure(text='Pulsa otra vez el botón azul para entrar.')
+        self.hint.configure(text='Haz clic en el botón azul para entrar.')
 
 
 class Cancelled(Exception):
