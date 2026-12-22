@@ -106,6 +106,31 @@ Los ejemplos con genes 0/1 están en `examples.py` y los demás en `examples_val
 Para dibujar la solución, escribe una función en `drawings.py` y ponla como último dato del ejemplo.
 En la llamada a `evolve`, el parámetro `describe` da el texto de la solución y `solution` los datos para dibujarla.
 
+## Generar la aplicación para Mac (DMG)
+
+### A mano
+
+```bash
+./build_dmg.sh v1.0.0
+```
+
+Crea `dist/AlgoritmosGeneticos-v1.0.0.dmg`. Si no indicas versión, usa el tag del commit actual o, si no tiene, `dev`. Necesita Python 3.14 con Tkinter.
+
+### Automáticamente, con un tag
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Al subir el tag, GitHub genera el DMG y lo publica en la sección «Releases» con el tag como sufijo. El progreso se ve en la pestaña «Actions».
+
+### Instalar
+
+Abre el DMG y arrastra la aplicación a «Applications». Necesita macOS 14 o posterior y un procesador Apple Silicon (M1 o posterior).
+
+La aplicación no está firmada con una cuenta de desarrollador de Apple, así que macOS la bloquea la primera vez que se abre tras descargarla. Para permitirla: Ajustes del Sistema → Privacidad y seguridad → «Abrir igualmente».
+
 ## Diagramas
 
 Describen el ejemplo 1:
