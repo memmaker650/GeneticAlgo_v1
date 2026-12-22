@@ -234,24 +234,26 @@ def run_improved_algorithm(on_generation=None):
     return best_score_progress
 
 
-def plot_progress(best_score_progress, y_label):
+def plot_progress(best_score_progress, y_label, y_scale='linear'):
     import matplotlib.pyplot as plt
 
     plt.plot(best_score_progress)
     plt.xlabel('Generation')
     plt.ylabel(y_label)
+    plt.yscale(y_scale)
     plt.show()
 
 
 if __name__ == '__main__':
+    # Imported here because examples.py uses the functions of this file
+    from examples import EXAMPLES
+
     parser = argparse.ArgumentParser(description='Genetic algorithm')
     parser.add_argument(
-        'mode', type=int, choices=[1, 2], nargs='?', default=1,
-        help='1 = original algorithm (default), '
-             '2 = knapsack problem with elitism')
+        'mode', type=int, choices=list(EXAMPLES), nargs='?', default=1,
+        help='; '.join(f'{number} = {example.title}'
+                       for number, example in EXAMPLES.items()))
     arguments = parser.parse_args()
 
-    if arguments.mode == 1:
-        plot_progress(run_original_algorithm(), 'Best score (% target)')
-    else:
-        plot_progress(run_improved_algorithm(), 'Best value')
+    selected = EXAMPLES[arguments.mode]
+    plot_progress(selected.run(), selected.y_label, selected.y_scale)

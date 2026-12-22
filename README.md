@@ -1,6 +1,6 @@
 # GeneticAlgo_v1
 
-Algoritmo genético en Python con dos modos: el original, que es una demostración, y uno mejorado que resuelve el problema de la mochila.
+Ejemplos básicos de algoritmos genéticos en Python, con genes 0/1. Se pueden ejecutar desde una ventana o desde la consola.
 
 ## Instalación
 
@@ -13,31 +13,46 @@ python3.14 -m venv .venv
 
 ## Uso
 
-```bash
-.venv/bin/python main.py 1   # algoritmo original
-.venv/bin/python main.py 2   # algoritmo mejorado
-```
-
 Con interfaz gráfica (Tkinter):
 
 ```bash
 .venv/bin/python gui.py
 ```
 
-La ventana permite elegir el modo, muestra el número de iteraciones y dibuja la gráfica en directo.
+1. En la primera pantalla, pulsa un ejemplo: el botón se pone azul y aparece su explicación.
+2. Pulsa otra vez el mismo botón para entrar.
+3. En la segunda pantalla, pulsa «Iniciar» para ver las iteraciones y la gráfica en directo.
 
-En la consola, sin parámetro se ejecuta el modo 1. Al terminar, los dos modos muestran el resultado y una gráfica con el progreso.
+Desde la consola, con el número del ejemplo (sin número se ejecuta el 1):
+
+```bash
+.venv/bin/python main.py 3
+```
+
+La consola muestra además el detalle de la solución encontrada y, al terminar, la gráfica.
+
+## Ejemplos
+
+| Número | Ejemplo | Qué busca | Cada gen indica |
+|---|---|---|---|
+| 1 | Secuencia objetivo | Igualar una secuencia de 75 bits ya conocida | Un bit de la secuencia |
+| 2 | Mochila | El mayor valor sin pasarse de peso | Si un objeto se mete |
+| 3 | Reparto equilibrado | Dos grupos de números con sumas parecidas | En qué grupo va un número |
+| 4 | Máximo de una función | El punto más alto de x · sen(10πx) + 2 | Un bit del valor de x |
+| 5 | Cobertura mínima | Cubrir todas las zonas con pocas antenas | Si se instala una antena |
+
+En los ejemplos 3 y 5 se busca el valor más bajo, así que la línea de la gráfica baja.
 
 ## Cómo funciona
 
-Los dos modos parten de 500 individuos al azar, con 75 genes (0 o 1) cada uno, y los hacen evolucionar durante 200 generaciones.
+Todos los ejemplos parten de individuos al azar y los hacen evolucionar durante 200 generaciones. Usan 500 individuos de 75 genes, salvo el 4, que usa 50 individuos de 22 genes.
 
 ```mermaid
 flowchart TD
     A[Crear el problema y la población inicial] --> B[Evaluar]
     B --> C[Selección por torneo]
     C --> D[Cruce]
-    D --> E[Mutación: 0,2 % por gen]
+    D --> E[Mutación]
     E --> F[Evaluar y guardar la mejor puntuación]
     F -->|Quedan generaciones| C
     F -->|200 generaciones| G[Mostrar resultado y gráfica]
@@ -45,11 +60,12 @@ flowchart TD
 
 - **Torneo:** se eligen dos individuos al azar y el de mejor puntuación será padre.
 - **Cruce:** se cortan los dos padres por un punto al azar y se combinan en dos hijos.
-- **Mutación:** cada gen puede invertirse con una probabilidad del 0,2 %.
+- **Mutación:** cada gen puede invertirse con una probabilidad pequeña: un 0,2 % en los ejemplos 1 y 2, y de media un gen por hijo en los demás.
+- **Elitismo:** en los ejemplos 2 a 5, los 2 mejores individuos pasan sin cambios a la siguiente generación.
 
-## Diferencias entre los modos
+## Diferencias entre los ejemplos 1 y 2
 
-| | Modo 1: original | Modo 2: mejorado |
+| | 1: Secuencia objetivo | 2: Mochila |
 |---|---|---|
 | Objetivo | Igualar una secuencia de 75 bits ya conocida | Llenar una mochila con el mayor valor posible |
 | Puntuación | Porcentaje de genes iguales al objetivo | Valor de los objetos elegidos |
@@ -57,22 +73,23 @@ flowchart TD
 | Mejor individuo | Puede perderse entre generaciones | Los 2 mejores pasan sin cambios (elitismo) |
 | Resultado final | El mejor de la última generación | El mejor de toda la ejecución |
 
-### La mochila del modo 2
+### La mochila
 
 Hay 75 objetos con peso y valor al azar, y la mochila admite la mitad del peso total. Cada gen indica si un objeto se mete (1) o no (0). Las combinaciones que se pasan de peso reciben una puntuación negativa.
 
 En 8 pruebas, el resultado estuvo entre el 98,9 % y el 100 % del óptimo exacto, y lo alcanzó en 2 de ellas. El algoritmo encuentra soluciones muy buenas, pero no garantiza la mejor.
 
-## Adaptarlo a otro problema
+## Añadir otro ejemplo
 
-En `main.py`, cambia estas dos funciones y sus llamadas en `run_improved_algorithm`:
+En `examples.py`:
 
-- `create_knapsack_problem`: define los datos del problema.
-- `calculate_quality`: puntúa cada solución; cuanto más alta la puntuación, mejor.
+1. Escribe una función que calcule el coste de cada individuo; cuanto más bajo, mejor.
+2. Escribe una función `run_...` que llame a `evolve` con ese coste.
+3. Añade el ejemplo a `EXAMPLES`. Aparecerá solo en la ventana y en la consola.
 
 ## Diagramas
 
-Describen el modo 1:
+Describen el ejemplo 1:
 
 - [Flujo general](doc/01_flujo_general.pdf)
 - [Operadores genéticos](doc/02_operadores_geneticos.pdf)
