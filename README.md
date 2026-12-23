@@ -34,6 +34,30 @@ Desde la consola, con el número del ejemplo (sin número se ejecuta el 1):
 
 La consola muestra además el detalle de la solución encontrada y, al terminar, la gráfica.
 
+## Tests
+
+Con `pytest`. La primera vez hay que instalar las librerías de los tests:
+
+```bash
+.venv/bin/python -m pip install -r requirements-dev.txt
+```
+
+Ejecutarlos y abrir el informe en el navegador:
+
+```bash
+.venv/bin/python run_tests.py
+```
+
+El informe queda en `reports/informe_tests.html`: un solo fichero con el resultado, la descripción y la duración de cada test. Para ejecutar solo algunos: `run_tests.py -k mochila`. Con `python -m pytest` se genera el mismo informe sin abrirlo.
+
+| Fichero | Qué comprueba |
+|---|---|
+| `tests/test_operators.py` | Selección, cruce, mutación, élite y puntuación |
+| `tests/test_costs.py` | El cálculo del coste de cada ejemplo, con casos de resultado conocido |
+| `tests/test_examples.py` | Los diez ejemplos completos y la calidad de su resultado |
+| `tests/test_log.py` | Contenido del log, límite de 10 ficheros y cambio de día |
+| `tests/test_gui.py` | Las dos pantallas, sin mostrarlas |
+
 ## Ficheros de log
 
 Tanto la ventana como la consola guardan lo que ocurre en la carpeta `Logs`, en un fichero por día: `GeneticAlgo_AAAAMMDD.log`. Se conservan los 10 más recientes y los anteriores se borran solos.

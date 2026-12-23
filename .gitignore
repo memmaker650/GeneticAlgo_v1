@@ -8,3 +8,5 @@ build/
 dist/
 Logs/
 *.spec
+reports/
+.pytest_cache/
