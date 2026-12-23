@@ -1,9 +1,13 @@
 """Genetic algorithm shared by the examples, for any type of gene."""
+import logging
+import time
 from collections import namedtuple
 
 import numpy as np
 
 import main
+
+logger = logging.getLogger('GeneticAlgo.evolution')
 
 BITS, VALUES = 'Bits 0/1', 'Pesos'
 
@@ -11,6 +15,36 @@ BITS, VALUES = 'Bits 0/1', 'Pesos'
 Example = namedtuple('Example',
                      'group title description run y_label y_scale draw',
                      defaults=[None])
+
+
+class Cancelled(Exception):
+    """Raised by on_generation to stop the algorithm."""
+
+
+def run_example(number, example, on_generation=None):
+    """Run an example and write its main data to the log."""
+    name = f'{number}. {example.title}'
+    logger.info('Inicio de la ejecución: %s', name)
+    start = time.perf_counter()
+    try:
+        progress = example.run(on_generation)
+    except Cancelled:
+        logger.info('Ejecución cancelada: %s', name)
+        raise
+    except Exception:
+        logger.exception('Error en la ejecución: %s', name)
+        raise
+    seconds = time.perf_counter() - start
+
+    logger.info('%s: inicial %.8g, final %.8g (alcanzado en la generación '
+                '%d)',
+                example.y_label, progress[0], progress[-1],
+                progress.index(progress[-1]))
+    logger.info('Evolución: %s', ', '.join(
+        f'gen. {generation} = {progress[generation]:.8g}'
+        for generation in range(0, len(progress), 50)))
+    logger.info('Fin de la ejecución: %s (%.2f s)', name, seconds)
+    return progress
 
 
 def evolve(calculate_cost, chromosome_length, population_size,
@@ -34,6 +68,9 @@ def evolve(calculate_cost, chromosome_length, population_size,
             return main.randomly_mutate_population(children,
                                                    1 / chromosome_length)
 
+    logger.info('Parámetros: %d individuos, %d genes, %d generaciones, '
+                'elitismo %d', population_size, chromosome_length,
+                maximum_generation, elite_size)
     population = create(population_size, chromosome_length)
     # The tournament looks for high scores, so a low cost is a high score
     scores = -calculate_cost(population)

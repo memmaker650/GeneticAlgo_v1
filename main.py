@@ -1,6 +1,9 @@
 import argparse
+import logging
 import random
 import numpy as np
+
+logger = logging.getLogger('GeneticAlgo.main')
 
 
 def create_reference_solution(chromosome_length):
@@ -140,6 +143,10 @@ def run_original_algorithm(on_generation=None):
     maximum_generation = 200
     best_score_progress = []  # Tracks progress
 
+    logger.info('Parámetros: %d individuos, %d genes, %d generaciones, '
+                'sin elitismo', population_size, chromosome_length,
+                maximum_generation)
+
     # Create reference solution
     # (this is used just to illustrate GAs)
     reference = create_reference_solution(chromosome_length)
@@ -184,6 +191,8 @@ def run_original_algorithm(on_generation=None):
 
     # GA has completed required generation
     print('End best score, % target: ', best_score)
+    logger.info('Resultado: %d de %d genes iguales al objetivo',
+                np.max(scores), chromosome_length)
 
     return best_score_progress
 
@@ -197,6 +206,10 @@ def run_improved_algorithm(on_generation=None):
     mutation_rate = 0.002
     elite_size = 2  # Best individuals kept unchanged each generation
     best_score_progress = []  # Tracks progress
+
+    logger.info('Parámetros: %d individuos, %d genes, %d generaciones, '
+                'elitismo %d', population_size, chromosome_length,
+                maximum_generation, elite_size)
 
     weights, values, capacity = create_knapsack_problem(chromosome_length)
     population = create_starting_population(population_size, chromosome_length)
@@ -230,6 +243,9 @@ def run_improved_algorithm(on_generation=None):
     print('End best value: ', np.max(scores))
     print('Weight used: ', int(best_individual @ weights), 'of', capacity)
     print('Items packed: ', np.flatnonzero(best_individual).tolist())
+    logger.info('Resultado: valor %d, peso %d de %d, objetos %s',
+                np.max(scores), best_individual @ weights, capacity,
+                np.flatnonzero(best_individual).tolist())
 
     return best_score_progress
 
@@ -246,6 +262,8 @@ def plot_progress(best_score_progress, y_label, y_scale='linear'):
 
 if __name__ == '__main__':
     # Imported here because examples.py uses the functions of this file
+    from app_log import setup_logging
+    from evolution import run_example
     from examples import EXAMPLES
 
     parser = argparse.ArgumentParser(description='Genetic algorithm')
@@ -255,5 +273,9 @@ if __name__ == '__main__':
                        for number, example in EXAMPLES.items()))
     arguments = parser.parse_args()
 
+    setup_logging()
     selected = EXAMPLES[arguments.mode]
-    plot_progress(selected.run(), selected.y_label, selected.y_scale)
+    logger.info('Ejemplo seleccionado en la consola: %d. %s (%s)',
+                arguments.mode, selected.title, selected.group)
+    plot_progress(run_example(arguments.mode, selected),
+                  selected.y_label, selected.y_scale)

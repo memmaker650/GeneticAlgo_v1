@@ -1,9 +1,13 @@
 """Genetic algorithm examples whose genes are 0 or 1."""
+import logging
+
 import numpy as np
 
 import main
 from evolution import BITS, Example, evolve
 from examples_values import VALUE_EXAMPLES
+
+logger = logging.getLogger('GeneticAlgo.examples')
 
 
 # ***** Balanced partition *****
@@ -23,6 +27,8 @@ def run_partition(on_generation=None):
     print('Sum of group A: ', group_a)
     print('Sum of group B: ', int(numbers.sum()) - group_a)
     print('Difference: ', int(progress[-1]))
+    logger.info('Resultado: grupo A suma %d, grupo B suma %d, diferencia %d',
+                group_a, numbers.sum() - group_a, progress[-1])
     return progress
 
 
@@ -53,6 +59,8 @@ def run_function_maximum(on_generation=None):
 
     print('Best x: ', float(decode_x(best)))
     print('Highest value: ', float(-progress[-1]))
+    logger.info('Resultado: x = %.6f, altura %.6f',
+                decode_x(best), -progress[-1])
     return [-cost for cost in progress]
 
 
@@ -87,6 +95,9 @@ def run_coverage(on_generation=None):
     print('Antennas used: ', int(best.sum()), 'of', len(best))
     print('Uncovered zones: ', int((best @ covers == 0).sum()))
     print('Antennas: ', np.flatnonzero(best).tolist())
+    logger.info('Resultado: %d antenas de %d, %d zonas sin señal, antenas %s',
+                best.sum(), len(best), (best @ covers == 0).sum(),
+                np.flatnonzero(best).tolist())
     return progress
 
 

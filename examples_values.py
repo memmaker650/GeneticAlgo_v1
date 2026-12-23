@@ -1,10 +1,13 @@
 """Genetic algorithm examples whose genes are letters, numbers or an order."""
+import logging
 import random
 
 import numpy as np
 
 from drawings import draw_board, draw_map, draw_route
 from evolution import VALUES, Example, evolve
+
+logger = logging.getLogger('GeneticAlgo.examples')
 
 
 # ***** Genes with one of several values (letters, colors, positions) *****
@@ -44,6 +47,7 @@ def run_phrase(on_generation=None):
                             describe=phrase_text,
                             **value_genes(len(ALPHABET)))
     print('Phrase: ', phrase_text(best))
+    logger.info('Resultado: «%s», objetivo «%s»', phrase_text(best), PHRASE)
     return progress
 
 
@@ -96,6 +100,7 @@ def run_map(on_generation=None):
                             **value_genes(len(COLORS)))
     print('Conflicts: ', int(progress[-1]))
     print(map_text(best))
+    logger.info('Resultado: %d conflictos. %s', progress[-1], map_text(best))
     return progress
 
 
@@ -121,6 +126,8 @@ def run_queens(on_generation=None):
                             **value_genes(8))
     print('Pairs of queens under attack: ', int(progress[-1]))
     print(queens_text(best))
+    logger.info('Resultado: %d parejas que se atacan. %s',
+                progress[-1], queens_text(best))
     return progress
 
 
@@ -159,6 +166,8 @@ def run_rastrigin(on_generation=None):
                             describe=rastrigin_text)
     print('Lowest height: ', float(progress[-1]))
     print(rastrigin_text(best))
+    logger.info('Resultado: altura %.6g. %s',
+                progress[-1], rastrigin_text(best))
     return progress
 
 
@@ -214,6 +223,7 @@ def run_salesman(on_generation=None):
                             solution=lambda best: (cities, best))
     print('Distance (km): ', float(progress[-1]))
     print(route_text(best))
+    logger.info('Resultado: %.1f km. %s', progress[-1], route_text(best))
     return progress
 
 

@@ -34,6 +34,14 @@ Desde la consola, con el número del ejemplo (sin número se ejecuta el 1):
 
 La consola muestra además el detalle de la solución encontrada y, al terminar, la gráfica.
 
+## Ficheros de log
+
+Tanto la ventana como la consola guardan lo que ocurre en la carpeta `Logs`, en un fichero por día: `GeneticAlgo_AAAAMMDD.log`. Se conservan los 10 más recientes y los anteriores se borran solos.
+
+Se anota el ejemplo seleccionado y, de cada ejecución: los parámetros, el valor inicial y el final, la generación en la que se alcanzó, la evolución cada 50 generaciones, la solución encontrada y el tiempo de cálculo. También se anotan las cancelaciones y los errores.
+
+En la aplicación instalada desde el DMG, la carpeta es `~/Library/Logs/AlgoritmosGeneticos`.
+
 ## Ejemplos
 
 ### Bits 0/1

@@ -1,3 +1,4 @@
+import logging
 import queue
 import threading
 import tkinter as tk
@@ -6,8 +7,11 @@ from tkinter import font, ttk
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
 
-from evolution import BITS, VALUES
+from app_log import setup_logging
+from evolution import BITS, VALUES, Cancelled, run_example
 from examples import EXAMPLES
+
+logger = logging.getLogger('GeneticAlgo.gui')
 
 REFRESH_MS = 50
 # The algorithm takes less than a second. Showing only a few iterations each
@@ -314,15 +318,12 @@ class SelectionScreen(ttk.Frame):
         self.hint.configure(text='Haz clic en el botón azul para entrar.')
 
 
-class Cancelled(Exception):
-    """Stops the algorithm when its screen has been closed."""
-
-
 class ExecutionScreen(ttk.Frame):
     """Second screen: runs one example and draws its progress."""
 
     def __init__(self, parent, number, go_back):
         super().__init__(parent, padding=16)
+        self.number = number
         self.example = EXAMPLES[number]
         self.messages = queue.Queue()
         self.closed = threading.Event()
@@ -375,7 +376,7 @@ class ExecutionScreen(ttk.Frame):
 
     def run_algorithm(self):
         try:
-            self.example.run(self.report_progress)
+            run_example(self.number, self.example, self.report_progress)
             self.messages.put('end')
         except Cancelled:
             pass
@@ -446,10 +447,13 @@ class GeneticApp:
         self.show(SelectionScreen(self.root, group, self.show_execution))
 
     def show_execution(self, number):
+        example = EXAMPLES[number]
+        logger.info('Ejemplo seleccionado: %d. %s (%s)',
+                    number, example.title, example.group)
         # Going back returns to the group of this example
         self.show(ExecutionScreen(
             self.root, number,
-            lambda: self.show_selection(EXAMPLES[number].group)))
+            lambda: self.show_selection(example.group)))
 
     def show(self, screen):
         if self.screen:
@@ -459,6 +463,11 @@ class GeneticApp:
 
 
 if __name__ == '__main__':
+    setup_logging()
+    logger.info('Aplicación iniciada')
     window = tk.Tk()
     GeneticApp(window)
-    window.mainloop()
+    try:
+        window.mainloop()
+    finally:  # Cmd+Q leaves mainloop with an exception
+        logger.info('Aplicación cerrada')
