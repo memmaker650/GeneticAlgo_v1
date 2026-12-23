@@ -1,7 +1,7 @@
 import queue
 import threading
 import tkinter as tk
-from tkinter import ttk
+from tkinter import font, ttk
 
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
@@ -23,29 +23,142 @@ GROUPS = {
 
 BLUE, GRAY = '#1a6fd4', '#e4e4e7'
 DARK_TEXT, WHITE_TEXT = '#1f1f23', '#ffffff'
+DISABLED_TEXT = '#a1a1aa'
 
 
-class ColorButton(tk.Label):
-    """Button that can turn blue: macOS ignores the color of normal ones."""
+def blend(start, end, position):
+    """Color between start (position 0) and end (position 1)."""
+    pairs = ((int(start[i:i + 2], 16), int(end[i:i + 2], 16))
+             for i in (1, 3, 5))
+    return '#' + ''.join(f'{round(a + (b - a) * position):02x}'
+                         for a, b in pairs)
 
-    def __init__(self, parent, text, on_point, on_click):
-        super().__init__(parent, text=text, anchor='w', padx=16, pady=12,
-                         font=('TkDefaultFont', 14), cursor='hand2',
-                         takefocus=True)
+
+def shade(color, amount):
+    """Mix a color with white (amount > 0) or with black (amount < 0)."""
+    return blend(color, '#ffffff' if amount > 0 else '#000000', abs(amount))
+
+
+class ReliefButton(tk.Canvas):
+    """Raised button with round corners that sinks while it is pressed.
+
+    Tkinter has no such button, so this one is drawn: a dark base that looks
+    like the thickness of the button, and a face with a soft gradient.
+    """
+    RADIUS, DEPTH = 10, 4
+
+    def __init__(self, parent, text, on_click, on_point=None, blue=False,
+                 anchor='center'):
+        self.font = font.Font(font=('TkDefaultFont', 14))
+        super().__init__(parent, width=self.font.measure(text) + 36,
+                         height=self.font.metrics('linespace') + 24,
+                         bg=parent.winfo_toplevel().cget('bg'),
+                         highlightthickness=0, cursor='hand2', takefocus=True)
+        self.text = text
+        self.on_click = on_click
+        self.on_point = on_point
+        self.blue = blue
+        self.anchor = anchor
+        self.enabled = True
+        self.pressed = False
+        self.focused = False
+
+        self.bind('<Configure>', lambda _: self.draw())
         # Pointing works with the mouse and with the Tab key
-        for event in ('<Enter>', '<FocusIn>'):
-            self.bind(event, lambda _: on_point())
-        for event in ('<Button-1>', '<Return>', '<space>'):
-            self.bind(event, lambda _: on_click())
-        self.paint(selected=False)
+        self.bind('<Enter>', lambda _: self.point())
+        self.bind('<FocusIn>', lambda _: self.focus_changed(True))
+        self.bind('<FocusOut>', lambda _: self.focus_changed(False))
+        self.bind('<Button-1>', lambda _: self.press(True))
+        # Leaving the button before releasing it cancels the click
+        self.bind('<B1-Motion>', lambda e: self.press(self.is_inside(e)))
+        self.bind('<ButtonRelease-1>', lambda _: self.release())
+        for event in ('<Return>', '<space>'):
+            self.bind(event, lambda _: self.click())
 
-    def paint(self, selected):
-        self.configure(bg=BLUE if selected else GRAY,
-                       fg=WHITE_TEXT if selected else DARK_TEXT)
+    def paint(self, blue):
+        if blue != self.blue:
+            self.blue = blue
+            self.draw()
+
+    def enable(self, enabled):
+        self.enabled = enabled
+        self.configure(cursor='hand2' if enabled else 'arrow')
+        self.draw()
+
+    def point(self):
+        if self.on_point:
+            self.on_point()
+
+    def focus_changed(self, focused):
+        self.focused = focused
+        self.draw()
+        if focused:
+            self.point()
+
+    def is_inside(self, event):
+        return (0 <= event.x < self.winfo_width()
+                and 0 <= event.y < self.winfo_height())
+
+    def press(self, pressed):
+        if self.enabled and pressed != self.pressed:
+            self.pressed = pressed
+            self.draw()
+
+    def release(self):
+        if self.pressed:
+            self.press(False)
+            self.click()
+
+    def click(self):
+        # Nothing may follow: the click can close the screen of this button
+        if self.enabled:
+            self.on_click()
+
+    def draw(self):
+        self.delete('all')
+        color = BLUE if self.blue and self.enabled else GRAY
+        edge = shade(color, -0.3)
+        right, bottom = self.winfo_width(), self.winfo_height()
+        # A pressed button moves down and hides most of its base
+        top = self.DEPTH - 1 if self.pressed else 0
+        face_bottom = bottom - (1 if self.pressed else self.DEPTH)
+        # Light at the top and dark at the bottom; the opposite if pressed
+        light, dark = (-0.12, 0.05) if self.pressed else (0.28, -0.08)
+
+        self.draw_block(0, top, right, bottom, self.RADIUS, edge, edge)
+        border = 1
+        if self.focused:
+            ring = shade(BLUE, -0.45)
+            self.draw_block(0, top, right, face_bottom, self.RADIUS,
+                            ring, ring)
+            border = 2
+        self.draw_block(border, top + border, right - border,
+                        face_bottom - border, self.RADIUS - border,
+                        shade(color, light), shade(color, dark))
+
+        text_color = WHITE_TEXT if self.blue else DARK_TEXT
+        centered = self.anchor == 'center'
+        self.create_text(right / 2 if centered else 16,
+                         (top + face_bottom) / 2,
+                         text=self.text, anchor=self.anchor, font=self.font,
+                         fill=text_color if self.enabled else DISABLED_TEXT)
+
+    def draw_block(self, left, top, right, bottom, radius, start, end):
+        """Rectangle with round corners and a gradient from start to end."""
+        # Tk only draws smooth curves in thick lines, so the corners are the
+        # round ends of two of them
+        for y, color in ((top + radius, start), (bottom - radius, end)):
+            self.create_line(left + radius, y, right - radius, y,
+                             width=2 * radius, capstyle='round', fill=color)
+        first, last = top + radius, bottom - radius
+        for y in range(first, last):
+            self.create_rectangle(
+                left, y, right, y + 1, width=0,
+                fill=blend(start, end, (y - first) / (last - first)))
 
 
 class SlidingSwitch(tk.Canvas):
-    """Two options with a blue thumb that slides to the chosen one.
+    """Two options with a raised blue thumb that slides to the chosen one.
 
     Works by clicking a side, dragging the thumb or with the arrow keys.
     """
@@ -60,12 +173,23 @@ class SlidingSwitch(tk.Canvas):
         self.on_change = on_change
         self.animation = None
 
-        # A thick line with round ends is a pill
+        # A thick line with round ends is a pill. The track looks sunken
+        # because its top edge is dark
         middle = self.HEIGHT / 2
         self.create_line(middle, middle, self.WIDTH - middle, middle,
-                         width=self.HEIGHT, capstyle='round', fill=GRAY)
-        self.thumb = self.create_line(0, 0, 0, 0, capstyle='round', fill=BLUE,
-                                      width=self.HEIGHT - 2 * self.MARGIN)
+                         width=self.HEIGHT, capstyle='round',
+                         fill=shade(GRAY, -0.3))
+        self.create_line(middle, middle + 1, self.WIDTH - middle, middle + 1,
+                         width=self.HEIGHT - 2, capstyle='round', fill=GRAY)
+        # The thumb looks raised: dark base, light top edge and face, each
+        # with its vertical position and how much thinner it is
+        self.thumb = [
+            (self.create_line(0, 0, 0, 0, capstyle='round', fill=color,
+                              width=self.HEIGHT - 2 * self.MARGIN - thinner),
+             middle + offset)
+            for color, offset, thinner in ((shade(BLUE, -0.4), 2, 2),
+                                           (shade(BLUE, 0.45), -1, 2),
+                                           (BLUE, 0, 2))]
         self.labels = [
             self.create_text(self.WIDTH * (2 * side + 1) / 4, middle,
                              text=text, font=('TkDefaultFont', 14, 'bold'))
@@ -85,8 +209,9 @@ class SlidingSwitch(tk.Canvas):
     def move_thumb(self, left):
         self.left = min(max(left, 0), self.WIDTH / 2)
         middle = self.HEIGHT / 2
-        self.coords(self.thumb, self.left + middle, middle,
-                    self.left + self.WIDTH / 2 - middle, middle)
+        for layer, y in self.thumb:
+            self.coords(layer, self.left + middle, y,
+                        self.left + self.WIDTH / 2 - middle, y)
         side_below = int(self.left >= self.WIDTH / 4)
         for side, label in enumerate(self.labels):
             self.itemconfigure(label, fill=WHITE_TEXT if side == side_below
@@ -167,10 +292,10 @@ class SelectionScreen(ttk.Frame):
         for number, example in EXAMPLES.items():
             if example.group != group:
                 continue
-            button = ColorButton(self.button_column,
-                                 f'{number}. {example.title}',
-                                 lambda n=number: self.explain(n),
-                                 lambda n=number: self.open_example(n))
+            button = ReliefButton(
+                self.button_column, f'{number}. {example.title}',
+                on_click=lambda n=number: self.open_example(n),
+                on_point=lambda n=number: self.explain(n), anchor='w')
             button.pack(fill='x', pady=(0, 10))
             self.buttons[number] = button
 
@@ -183,7 +308,7 @@ class SelectionScreen(ttk.Frame):
     def explain(self, number):
         # The last example stays selected when the cursor leaves its button
         for other, button in self.buttons.items():
-            button.paint(selected=other == number)
+            button.paint(blue=other == number)
         self.title.configure(text=EXAMPLES[number].title)
         self.description.configure(text=EXAMPLES[number].description)
         self.hint.configure(text='Haz clic en el botón azul para entrar.')
@@ -206,17 +331,18 @@ class ExecutionScreen(ttk.Frame):
 
         header = ttk.Frame(self)
         header.pack(fill='x')
-        ttk.Button(header, text='← Volver', command=go_back).pack(side='left')
+        ReliefButton(header, '← Volver', go_back).pack(side='left')
         ttk.Label(header, text=f'{number}. {self.example.title}',
                   font=('TkDefaultFont', 18, 'bold')
                   ).pack(side='left', padx=16)
-        self.start_button = ttk.Button(header, text='Iniciar',
-                                       command=self.start)
+        self.start_button = ReliefButton(header, 'Iniciar', self.start,
+                                         blue=True)
         self.start_button.pack(side='right')
 
         self.iteration_text = tk.StringVar(value='Iteraciones: 0')
         ttk.Label(self, textvariable=self.iteration_text,
-                  font=('TkDefaultFont', 16)).pack(anchor='w', pady=(14, 8))
+                  font=('TkDefaultFont', 16)
+                  ).pack(anchor='w', fill='x', pady=(14, 8))
         # Only some examples describe their best solution
         self.solution_text = tk.StringVar()
         solution = ttk.Label(self, textvariable=self.solution_text,
@@ -236,7 +362,7 @@ class ExecutionScreen(ttk.Frame):
         self.draw_chart()
 
     def start(self):
-        self.start_button.configure(state='disabled')
+        self.start_button.enable(False)
         self.scores = []
         self.iteration_text.set('Iteraciones: 0')
         self.solution_text.set('')
@@ -287,7 +413,7 @@ class ExecutionScreen(ttk.Frame):
         self.draw_chart()
         if finished:
             self.pending_read = None
-            self.start_button.configure(state='normal')
+            self.start_button.enable(True)
         else:
             self.pending_read = self.after(REFRESH_MS, self.read_messages)
 
